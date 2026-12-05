@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CineMatch | Keyword Movie Recommender</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body { background-color: #0f172a; color: #f8fafc; padding: 40px 20px; display: flex; flex-direction: column; align-items: center; }
+    .container { max-width: 800px; width: 100%; }
+    h1 { font-size: 2.2rem; margin-bottom: 8px; color: #38bdf8; text-align: center; }
+    p.subtitle { text-align: center; color: #94a3b8; margin-bottom: 30px; }
+    .search-box { display: flex; gap: 10px; margin-bottom: 20px; }
+    input { flex: 1; padding: 14px 18px; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: white; font-size: 1rem; outline: none; }
+    input:focus { border-color: #38bdf8; }
+    button { padding: 14px 24px; border-radius: 8px; border: none; background: #38bdf8; color: #0f172a; font-weight: bold; font-size: 1rem; cursor: pointer; transition: 0.2s; }
+    button:hover { background: #0284c7; color: white; }
+    .tags { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 30px; justify-content: center; }
+    .tag { background: #1e293b; border: 1px solid #334155; color: #cbd5e1; padding: 6px 14px; border-radius: 20px; font-size: 0.85rem; cursor: pointer; }
+    .tag:hover { border-color: #38bdf8; color: #38bdf8; }
+    .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 20px; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; justify-content: space-between; }
+    .card h3 { color: #f8fafc; margin-bottom: 6px; font-size: 1.2rem; }
+    .meta { font-size: 0.85rem; color: #38bdf8; margin-bottom: 10px; font-weight: 600; }
+    .desc { font-size: 0.9rem; color: #cbd5e1; line-height: 1.4; margin-bottom: 14px; }
+    .match-score { font-size: 0.8rem; background: #0f172a; color: #4ade80; padding: 4px 10px; border-radius: 6px; align-self: flex-start; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>CineMatch</h1>
+    <p class="subtitle">Enter keywords, moods, or themes (e.g., "space, time travel, mind-bending")</p>
+    
+    <div class="search-box">
+      <input type="text" id="keywordInput" placeholder="Type keywords separated by commas or spaces..." />
+      <button onclick="recommendMovies()">Find Movies</button>
+    </div>
+
+    <div class="tags">
+      <span class="tag" onclick="quickSearch('space, mind-bending')">space, mind-bending</span>
+      <span class="tag" onclick="quickSearch('heist, crime, smart')">heist, crime, smart</span>
+      <span class="tag" onclick="quickSearch('inspiring, true story, science')">inspiring, true story</span>
+      <span class="tag" onclick="quickSearch('mystery, twist, thriller')">mystery, twist</span>
+      <span class="tag" onclick="quickSearch('animation, family, emotional')">animation, emotional</span>
+    </div>
+
+    <div class="results" id="resultsGrid"></div>
+  </div>
+
+  <script>
+    // Curated Movie Dataset with Tags/Keywords
+    const movies = [
+      { title: "Interstellar", year: 2014, genre: "Sci-Fi / Drama", keywords: ["space", "time", "black hole", "emotional", "science", "mind-bending", "father"], desc: "A team of explorers travel through a wormhole in space in an attempt to ensure humanity's survival." },
+      { title: "Inception", year: 2010, genre: "Sci-Fi / Thriller", keywords: ["dreams", "heist", "mind-bending", "smart", "action", "subconscious", "twist"], desc: "A thief who steals corporate secrets through dream-sharing technology is given the inverse task of planting an idea." },
+      { title: "The Imitation Game", year: 2014, genre: "Biography / Drama", keywords: ["science", "math", "code", "war", "true story", "inspiring", "history", "smart"], desc: "Alan Turing tries to crack the German Enigma code with help from fellow mathematicians during WWII." },
+      { title: "Knives Out", year: 2019, genre: "Mystery / Comedy", keywords: ["mystery", "detective", "twist", "smart", "family", "crime", "whodunit"], desc: "A detective investigates the death of the patriarch of an eccentric, combative family." },
+      { title: "Hidden Figures", year: 2016, genre: "Biography / Drama", keywords: ["space", "nasa", "math", "science", "true story", "inspiring", "women", "history"], desc: "Three brilliant African-American women at NASA serve as the brains behind one of the greatest operations in history." },
+      { title: "The Prestige", year: 2006, genre: "Mystery / Sci-Fi", keywords: ["magic", "rivalry", "twist", "mind-bending", "mystery", "dark", "smart"], desc: "After a tragic accident, two stage magicians engage in a battle to create the ultimate illusion." },
+      { title: "Coco", year: 2017, genre: "Animation / Family", keywords: ["animation", "family", "music", "emotional", "culture", "adventure"], desc: "Aspiring musician Miguel enters the Land of the Dead to find his great-great-grandfather, a legendary singer." },
+      { title: "The Martian", year: 2015, genre: "Sci-Fi / Adventure", keywords: ["space", "mars", "science", "survival", "inspiring", "smart", "humor"], desc: "An astronaut becomes stranded on Mars and must rely on his ingenuity to find a way to signal to Earth that he is alive." },
+      { title: "Shutter Island", year: 2010, genre: "Thriller / Mystery", keywords: ["mystery", "twist", "psychological", "thriller", "dark", "detective", "mind-bending"], desc: "A U.S. Marshal investigates the disappearance of a murderer who escaped from a hospital for the criminally insane." },
+      { title: "Now You See Me", year: 2013, genre: "Crime / Thriller", keywords: ["heist", "magic", "crime", "smart", "twist", "fast-paced"], desc: "An FBI agent and an Interpol detective track a team of illusionists who pull off bank heists during their performances." }
+    ];
+
+    function quickSearch(text) {
+      document.getElementById('keywordInput').value = text;
+      recommendMovies();
+    }
+
+    function recommendMovies() {
+      const rawInput = document.getElementById('keywordInput').value.toLowerCase();
+      const userKeywords = rawInput.split(/[\s,]+/).filter(word => word.length > 1);
+      const grid = document.getElementById('resultsGrid');
+      grid.innerHTML = '';
+
+      if (userKeywords.length === 0) {
+        grid.innerHTML = '<p style="color:#94a3b8;">Please enter at least one keyword to get recommendations.</p>';
+        return;
+      }
+
+      // Score each movie based on keyword overlap
+      const scoredMovies = movies.map(movie => {
+        let matches = 0;
+        userKeywords.forEach(kw => {
+          const inKeywords = movie.keywords.some(mKw => mKw.includes(kw));
+          const inDesc = movie.desc.toLowerCase().includes(kw) || movie.genre.toLowerCase().includes(kw);
+          if (inKeywords) matches += 2;
+          else if (inDesc) matches += 1;
+        });
+        return { ...movie, score: matches };
+      }).filter(m => m.score > 0).sort((a, b) => b.score - a.score);
+
+      if (scoredMovies.length === 0) {
+        grid.innerHTML = '<p style="color:#94a3b8;">No exact matches found. Try keywords like "space", "twist", "heist", or "inspiring".</p>';
+        return;
+      }
+
+      scoredMovies.forEach(movie => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = `
+          <div>
+            <h3>${movie.title} (${movie.year})</h3>
+            <div class="meta">${movie.genre}</div>
+            <p class="desc">${movie.desc}</p>
+          </div>
+          <div class="match-score">Relevance Score: ${movie.score}</div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    // Load default recommendations on first open
+    quickSearch('space, science');
+  </script>
+</body>
+</html>
